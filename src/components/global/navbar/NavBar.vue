@@ -244,7 +244,7 @@ watch(() => JwtStore.token, verificarSuperAdmin)
   transform: translateY(-0.58rem) rotate(-45deg);
 }
 
-@media (max-width: 859px) {
+@media (max-width: 990px) {
   .navbar {
     display: block;
   }
