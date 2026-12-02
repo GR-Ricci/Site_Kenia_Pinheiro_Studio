@@ -126,12 +126,12 @@ onMounted(carregarContato)
   flex-direction: column;
   justify-content: center;
   align-items: flex-start;
-  margin: 0.5rem 2rem 0.5rem 2rem;
+  margin: 0.5rem 2rem 0.3rem 2rem;
   font-family: lato, sans-serif;
 }
 .card--title {
   color: var(--kp-gold);
-  margin-bottom: 0.8rem;
+  margin-bottom: 1rem;
 }
 .card {
   opacity: 0.6;
@@ -223,5 +223,96 @@ onMounted(carregarContato)
 .card--social__phone:active {
   background: var(--kp-vinho);
   border: 2px solid var(--kp-gold);
+}
+
+@media (max-width: 560px) {
+  .footer {
+    width: 100%;
+    overflow-x: hidden;
+  }
+
+  .footer--container--content {
+    box-sizing: border-box;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.5rem 1rem 2rem;
+  }
+
+  .footer--informative,
+  .footer--navbar,
+  .footer--social {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    align-items: center;
+    text-align: center;
+  }
+
+  .footer--informative {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .card--logo {
+    justify-content: center;
+  }
+
+  .card--address,
+  .card--description {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .footer--navbar {
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .card--title {
+    margin-bottom: 0.5rem;
+  }
+
+  .footer--social {
+    display: flex;
+    justify-content: center;
+  }
+
+  .card--social {
+    max-width: 100%;
+  }
+
+  .card--social__link {
+    justify-content: center;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .card--social__link__describe {
+    max-width: calc(100vw - 5rem);
+  }
+
+  .card--social__phone {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .card--social__phone-describe {
+    overflow-wrap: anywhere;
+  }
+
+  .footer--container--copyright {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0 1rem;
+    text-align: center;
+  }
+
+  .footer--copyright__description {
+    font-size: 0.9rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
 }
 </style>

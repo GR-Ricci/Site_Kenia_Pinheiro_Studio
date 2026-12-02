@@ -63,8 +63,17 @@ onMounted(() => {
 </template>
 
 <style scoped>
+:global(html),
+:global(body),
+:global(#app) {
+  max-width: 100%;
+  overflow-x: hidden;
+}
 .-section-hero {
   position: relative;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   min-height: calc(88vh - 1rem);
   display: flex;
   align-items: center;
@@ -93,6 +102,8 @@ onMounted(() => {
 
 .-container {
   position: relative;
+  box-sizing: border-box;
+  max-width: 100%;
   z-index: 2;
   width: 100%;
   max-width: 1200px;
@@ -101,6 +112,7 @@ onMounted(() => {
 }
 
 .-hero__content {
+  min-width: 0;
   max-width: 540px;
   color: var(--kp-creme);
   z-index: 2;
@@ -216,6 +228,76 @@ onMounted(() => {
   }
   50% {
     transform: translate(-50%, 1rem);
+  }
+}
+
+@media (max-width: 760px) {
+  .-section-hero {
+    min-height: calc(100svh - 4.5rem);
+    background: var(--kp-mahogany);
+  }
+
+  .kenia__foto {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center center;
+  }
+
+  .-container {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    padding: 4rem 1.5rem 5rem;
+  }
+
+  .-hero__content {
+    max-width: 100%;
+  }
+
+  .-hero__eyebrow {
+    padding-left: 2.8rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.85rem;
+    letter-spacing: 0.22em;
+  }
+
+  .-hero__eyebrow::before {
+    width: 2.2rem;
+  }
+
+  .-hero__logo {
+    font-size: clamp(7rem, 24vw, 11rem);
+  }
+
+  .-hero__studio {
+    margin: 0.8rem 0 2rem;
+    font-size: 0.9rem;
+    letter-spacing: 0.32em;
+  }
+
+  .-hero__studio::before,
+  .-hero__studio::after {
+    margin: 0 0.45rem;
+  }
+
+  .-hero__subtitle {
+    max-width: 28rem;
+    font-size: 1.5rem;
+    line-height: 1.25;
+    margin-bottom: 2rem;
+  }
+
+  .-hero__btn {
+    padding: 1.1rem 2rem;
+    font-size: 1.2rem;
+  }
+
+  .-hero__scroll {
+    bottom: 1.5rem;
+    font-size: 1.35rem;
   }
 }
 </style>
