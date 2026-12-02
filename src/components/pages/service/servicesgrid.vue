@@ -3,15 +3,18 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiFetch } from '@/client.js'
 import ServicesBooking from '@/components/pages/service/servicesbokingmodal.vue'
+import PackageBookingModal from '@/components/pages/service/packagebookingmodal.vue'
 
 const route = useRoute()
 
 const categories = ref([])
 const services = ref([])
+const packages = ref([])
 const loading = ref(true)
 
 const ActiveTag = ref(null)
 const SelectedService = ref(null)
+const SelectedPackage = ref(null)
 
 // --- CONTROLE DO BOTÃO DE ADMIN ---
 // Por padrão é false (só mostra o que tem profissional)
@@ -23,18 +26,59 @@ function urlImagemServico(nome) {
   if (nome.startsWith('http')) return nome
   return `${import.meta.env.VITE_API_URL}/upload/servico/${nome}`
 }
+function urlImagemPacote(nome) {
+  if (!nome) return null
+  if (nome.startsWith('http')) return nome
+  return `${import.meta.env.VITE_API_URL}/upload/pacote/${nome}`
+}
+function ehPacote(item) {
+  return item?.tipo_item === 'pacote'
+}
+
+function ehServicoAuxiliarDePacote(servico) {
+  return (
+    String(servico?.nome || '')
+      .trim()
+      .toLowerCase() === 'geral'
+  )
+}
 
 async function carregar() {
   loading.value = true
   try {
-    const [cats, servs] = await Promise.all([apiFetch('/categorias'), apiFetch('/servicos')])
+    const [catsRes, servsRes, pacsRes] = await Promise.allSettled([apiFetch('/categorias'), apiFetch('/servicos'), apiFetch('/pacotes-publicos')])
 
-    let servicosDisponiveis = servs.filter((s) => s !== null && s.ativo !== false)
+    if (catsRes.status !== 'fulfilled' || servsRes.status !== 'fulfilled') {
+      throw new Error('Não foi possível carregar categorias e serviços.')
+    }
+
+    const cats = catsRes.value
+    const servs = servsRes.value
+    const pacs = pacsRes.status === 'fulfilled' ? pacsRes.value : []
+
+    if (pacsRes.status !== 'fulfilled') {
+      console.error('Erro ao carregar pacotes públicos:', pacsRes.reason)
+    }
+
+    // "Geral" é o serviço auxiliar usado para guardar subserviços
+    // cadastrados dentro de pacotes. Ele não deve virar um card público.
+    let servicosDisponiveis = servs.filter((s) => s !== null && s.ativo !== false && !ehServicoAuxiliarDePacote(s))
+    packages.value = pacs.filter((p) => p !== null && p.ativo !== false).map((p) => ({ ...p, tipo_item: 'pacote' }))
 
     // Se NÃO for pra mostrar todos, precisamos filtrar os que têm profissional
     if (!mostrarTodos.value) {
       // Puxa os subserviços e os profissionais para cruzar a informação
-      const [subs, staff] = await Promise.all([apiFetch('/subservicos'), apiFetch('/staff')])
+      const [subsRes, staffRes] = await Promise.allSettled([apiFetch('/subservicos'), apiFetch('/staff')])
+
+      const subs = subsRes.status === 'fulfilled' ? subsRes.value : []
+      const staff = staffRes.status === 'fulfilled' ? staffRes.value : []
+
+      if (subsRes.status !== 'fulfilled') {
+        console.error('Erro ao carregar subserviços públicos:', subsRes.reason)
+      }
+      if (staffRes.status !== 'fulfilled') {
+        console.error('Erro ao carregar profissionais públicos:', staffRes.reason)
+      }
 
       const profissionais = staff.filter((s) => s.id_profissional)
 
@@ -42,14 +86,16 @@ async function carregar() {
       const vinculosArrays = await Promise.all(profissionais.map((p) => apiFetch(`/profissional-subservicos/${p.id_profissional}`).catch(() => [])))
       const vinculos = vinculosArrays.flat()
 
-      // Cria uma lista de IDs de subserviços que alguém atende
+      // Cria uma lista de IDs de subserviços que alguém atende.
       const subservicosAtivosIds = new Set(vinculos.filter((v) => v.ativo !== false).map((v) => v.id_subservico))
 
       // Mapeia qual subserviço pertence a qual serviço
       const subToServico = new Map()
       subs.forEach((s) => subToServico.set(s.id, s.id_servico))
 
-      // Descobre quais serviços têm pelo menos 1 subserviço ativo
+      // Descobre quais serviços têm pelo menos 1 subserviço ativo.
+      // Um subserviço pode pertencer a um pacote e também ser oferecido
+      // separadamente pela profissional, então ele continua contando aqui.
       const servicosOfertados = new Set()
       subservicosAtivosIds.forEach((idSub) => {
         const idServ = subToServico.get(idSub)
@@ -60,13 +106,12 @@ async function carregar() {
       servicosDisponiveis = servicosDisponiveis.filter((s) => servicosOfertados.has(s.id))
     }
 
-    services.value = servicosDisponiveis
+    services.value = [...servicosDisponiveis, ...packages.value]
 
-    // Filtra as categorias para não mostrar categorias vazias
+    // Mostra a categoria quando ela tiver serviço normal ou pacote.
     categories.value = cats.filter((c) => {
       if (!c || c.ativo === false) return false
-      // A categoria só aparece se tiver algum serviço visível nela
-      return services.value.some((serv) => serv.id_categoria === c.id)
+      return services.value.some((item) => item.id_categoria === c.id)
     })
   } catch (e) {
     console.error('Erro ao carregar serviços:', e)
@@ -97,9 +142,13 @@ const FilteredServices = computed(() => {
   return services.value.filter((s) => s && s.id_categoria === ActiveTag.value)
 })
 
-function openBooking(service) {
-  if (!service) return
-  SelectedService.value = service
+function openBooking(item) {
+  if (!item) return
+  if (ehPacote(item)) {
+    SelectedPackage.value = item
+    return
+  }
+  SelectedService.value = item
 }
 </script>
 
@@ -125,19 +174,22 @@ function openBooking(service) {
 
         <p v-else-if="FilteredServices.length === 0" class="-Services_Grid_Status">Nenhum serviço disponível nesta categoria.</p>
 
-        <button v-for="service in FilteredServices" :key="service?.id || Math.random()" class="-Services_Grid_Card" @click="openBooking(service)">
-          <div class="-Services_Grid_Card_Image" :style="service?.imagem_url ? { backgroundImage: `url(${urlImagemServico(service.imagem_url)})` } : {}"></div>
+        <button v-for="service in FilteredServices" :key="`${ehPacote(service) ? 'pacote' : 'servico'}-${service?.id}`" class="-Services_Grid_Card" :class="{ '-package-card': ehPacote(service) }" @click="openBooking(service)">
+          <div class="-Services_Grid_Card_Image" :style="service?.imagem_url ? { backgroundImage: `url(${ehPacote(service) ? urlImagemPacote(service.imagem_url) : urlImagemServico(service.imagem_url)})` } : {}"></div>
 
           <div class="-Services_Grid_Card_Info">
             <div class="-Service_Grid_Card_Info_group">
+              <span v-if="ehPacote(service)" class="-package-label">Pacote</span>
               <h1>{{ service?.nome || 'Sem nome' }}</h1>
               <p v-if="service?.descricao" class="-desc">{{ service.descricao }}</p>
+              <p v-if="ehPacote(service)" class="-price">R$ {{ Number(service.preco).toFixed(2).replace('.', ',') }}</p>
             </div>
             <i class="fa-solid fa-arrow-right -arrow"></i>
           </div>
         </button>
 
         <ServicesBooking v-if="SelectedService" :servico="SelectedService" @close="SelectedService = null" />
+        <PackageBookingModal v-if="SelectedPackage" :pacote="SelectedPackage" @close="SelectedPackage = null" />
       </div>
     </div>
   </section>
@@ -284,6 +336,24 @@ function openBooking(service) {
   overflow: hidden;
 }
 
+.-package-card {
+  cursor: pointer;
+}
+.-package-label {
+  color: #6b1d2c;
+  font-family: 'Lato', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.-price {
+  margin: 2px 0 0;
+  color: #6b1d2c;
+  font-family: 'Lato', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+}
 .-arrow {
   color: #c9a66b;
   font-size: 16px;

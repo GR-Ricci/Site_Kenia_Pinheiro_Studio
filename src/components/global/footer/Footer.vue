@@ -69,6 +69,7 @@ onMounted(carregarContato)
   display: flex;
   justify-content: space-around;
   align-items: start;
+  padding-top: 1rem;
   background: var(--kp-mahogany);
   border-top: 0.3rem solid var(--kp-gold);
 }
@@ -130,13 +131,13 @@ onMounted(carregarContato)
 }
 .card--title {
   color: var(--kp-gold);
-  margin-bottom: 1rem;
+  margin-bottom: 0.8rem;
 }
 .card {
   opacity: 0.6;
   transition: all 200ms ease-in-out;
   color: var(--kp-creme);
-  font-size: 1.2rem;
+  font-size: 1.3rem;
 }
 .card:hover {
   color: var(--kp-gold-low);

@@ -18,6 +18,7 @@ const editCatNome = ref('')
 const editCatAtivo = ref(true)
 const editandoServ = ref(null)
 
+const categoriaEhPacotes = (categoria) => categoria?.nome?.trim().toLowerCase() === 'pacotes'
 const servicosPorCategoria = computed(() => {
   const mapa = {}
   for (const s of servicos.value) {
@@ -238,7 +239,7 @@ function fechar() {
 </script>
 
 <template>
-  <div v-if="abrirCadastro" class="modal-overlay">
+  <div v-if="abrirCadastro" class="modal-overlay" @click.self="fechar">
     <div class="modal-conteudo">
       <header class="modal-header">
         <div>
@@ -280,7 +281,7 @@ function fechar() {
                   {{ cat.nome }}
                   <span v-if="!cat.ativo" class="badge-inativo">Desativada</span>
                 </h3>
-                <div class="acoes">
+                <div v-if="!categoriaEhPacotes(cat)" class="acoes">
                   <button class="btn-small btn-edit" @click="iniciarEdicaoCat(cat)">
                     <i class="fa-solid fa-pen"></i>
                   </button>
@@ -291,7 +292,10 @@ function fechar() {
               </template>
             </div>
 
-            <div class="servicos-lista">
+            <div v-if="categoriaEhPacotes(cat)" class="servicos-lista categoria-pacotes-info">
+              <p class="servicos-vazio">Esta é a categoria de pacotes. Os pacotes são gerenciados no botão “Pacotes”.</p>
+            </div>
+            <div v-else class="servicos-lista">
               <template v-for="serv in servicosPorCategoria[cat.id] || []" :key="serv.id">
                 <div v-if="!(editandoServ && editandoServ.id === serv.id)" class="serv-row" :class="{ inativo: !serv.ativo }">
                   <div class="serv-foto-mini">
@@ -760,5 +764,8 @@ function fechar() {
     width: 100%;
     justify-content: flex-end;
   }
+}
+.categoria-pacotes-info {
+  padding: 8px 0;
 }
 </style>

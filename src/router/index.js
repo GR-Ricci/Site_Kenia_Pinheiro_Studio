@@ -69,15 +69,20 @@ const router = createRouter({
   ],
 })
 
-// router.beforeEach((to, from) => {
-//  const JwtStore = useJwtStore()
+router.beforeEach((to) => {
+  const jwtStore = useJwtStore()
 
-//  if (to.meta.requiresAuth && !JwtStore.token) {
-//    return { path: '/' }
-//  }
+  // Perfil e geração de convite são áreas protegidas.
+  if (to.meta.requiresAuth && !jwtStore.token) {
+    return { path: '/' }
+  }
 
-//  if (to.path === '/register' && !to.query.token) {
-//    return { path: '/' }
-//})
+  // O cadastro só pode ser aberto através de um link de convite.
+  if (to.path === '/register' && !to.query.token) {
+    return { path: '/' }
+  }
 
+  // Home, Serviços, Sobre Nós, Contato, Galeria e Login continuam públicos.
+  return true
+})
 export default router

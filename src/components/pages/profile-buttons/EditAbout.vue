@@ -39,10 +39,10 @@ onMounted(() => {
 })
 
 watch(
-    () => props.editarContato,
-    (aberto) => {
-      if (aberto) carregar()
-    },
+  () => props.editarContato,
+  (aberto) => {
+    if (aberto) carregar()
+  },
 )
 
 // --- MÁSCARA DE TELEFONE ---
@@ -100,7 +100,7 @@ function fechar() {
 </script>
 
 <template>
-  <div v-if="editarContato" class="modal-overlay">
+  <div v-if="editarContato" class="modal-overlay" @click.self="fechar">
     <div class="modal-conteudo">
       <header class="modal-header">
         <div>
@@ -116,27 +116,14 @@ function fechar() {
         <p v-if="carregando" class="empty-text">Carregando...</p>
 
         <form v-else @submit.prevent="salvar" class="form-contato">
-
           <label class="campo">
             <span>Telefone</span>
-            <input
-                type="tel"
-                :value="form.telefone"
-                @input="aplicarMascaraTelefone($event, 'telefone')"
-                placeholder="(16) 99999-9999"
-                maxlength="15"
-            />
+            <input type="tel" :value="form.telefone" @input="aplicarMascaraTelefone($event, 'telefone')" placeholder="(16) 99999-9999" maxlength="15" />
           </label>
 
           <label class="campo">
             <span>WhatsApp</span>
-            <input
-                type="tel"
-                :value="form.whatsapp"
-                @input="aplicarMascaraTelefone($event, 'whatsapp')"
-                placeholder="(16) 99999-9999"
-                maxlength="15"
-            />
+            <input type="tel" :value="form.whatsapp" @input="aplicarMascaraTelefone($event, 'whatsapp')" placeholder="(16) 99999-9999" maxlength="15" />
           </label>
 
           <label class="campo">
@@ -146,21 +133,12 @@ function fechar() {
 
           <label class="campo">
             <span>Rede Social (Instagram)</span>
-            <input
-                type="text"
-                v-model="form.rede_social"
-                @blur="formatarInstagram"
-                placeholder="@keniapinheirostudio"
-            />
+            <input type="text" v-model="form.rede_social" @blur="formatarInstagram" placeholder="@keniapinheirostudio" />
           </label>
 
           <label class="campo">
             <span>Endereço</span>
-            <input
-                type="text"
-                v-model="form.endereco"
-                placeholder="Rua ..., 123 — Bairro, Cidade UF"
-            />
+            <input type="text" v-model="form.endereco" placeholder="Rua ..., 123 — Bairro, Cidade UF" />
           </label>
 
           <div class="modal-acoes">

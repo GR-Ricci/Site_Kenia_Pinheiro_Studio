@@ -8,6 +8,8 @@ const emit = defineEmits(['fechar'])
 // ===== Estado =====
 const tipoUsuario = ref('')
 const meuIdProfissional = ref(null)
+const profissionais = ref([])
+const idProfSelecionado = ref(null)
 
 const pacotes = ref([])
 const categorias = ref([])
@@ -23,9 +25,7 @@ const criandoSub = ref(false)
 
 // ===== Computed =====
 const categoriaOptions = computed(() => {
-  const temPacotes = categorias.value.some(
-    (c) => c.nome.toLowerCase() === 'pacotes'
-  )
+  const temPacotes = categorias.value.some((c) => c.nome.toLowerCase() === 'pacotes')
   const base = categorias.value.slice()
   if (!temPacotes) {
     return [{ id: null, nome: 'Pacotes' }, ...base]
@@ -34,9 +34,7 @@ const categoriaOptions = computed(() => {
 })
 
 const subservicosDisponiveis = computed(() => {
-  const jaSelecionados = new Set(
-    (pacoteEditando.value?.itens || []).map((i) => i.id_subservico)
-  )
+  const jaSelecionados = new Set((pacoteEditando.value?.itens || []).map((i) => i.id_subservico))
   const termo = buscaSub.value.trim().toLowerCase()
 
   return portfolio.value.filter((s) => {
@@ -49,9 +47,20 @@ const subservicosDisponiveis = computed(() => {
 const podeCriarNovo = computed(() => {
   const termo = buscaSub.value.trim().toLowerCase()
   if (!termo) return false
-  return !portfolio.value.some(
-    (s) => s.nome_subservico.toLowerCase() === termo
-  )
+  return !portfolio.value.some((s) => s.nome_subservico.toLowerCase() === termo)
+})
+
+const ehAdmin = computed(() => ['ADMIN', 'SUPERADMIN'].includes(tipoUsuario.value))
+const nomeProfSelecionada = computed(() => {
+  const profissional = profissionais.value.find((p) => p.id_profissional === idProfSelecionado.value)
+  return profissional?.nome || ''
+})
+const pacotesVisiveis = computed(() => {
+  if (!ehAdmin.value || !idProfSelecionado.value) return pacotes.value
+  return pacotes.value.filter((pacote) => {
+    const idDono = pacote.id_profissional || pacote.itens?.[0]?.id_profissional
+    return idDono === idProfSelecionado.value
+  })
 })
 
 // ===== Helpers =====
@@ -101,13 +110,27 @@ async function carregarMe() {
   }
 }
 
+async function carregarStaff() {
+  try {
+    const staff = await apiFetch('/staff')
+    profissionais.value = staff.filter((p) => p.id_profissional)
+    if (!idProfSelecionado.value && profissionais.value.length > 0) {
+      const minhaProfissional = profissionais.value.find((p) => p.id_profissional === meuIdProfissional.value)
+      idProfSelecionado.value = minhaProfissional?.id_profissional || profissionais.value[0].id_profissional
+    }
+  } catch (e) {
+    console.error('Erro ao carregar profissionais:', e)
+    profissionais.value = []
+  }
+}
+
 async function carregarPortfolio(idProf) {
   if (!idProf) {
     portfolio.value = []
     return
   }
   try {
-    if (tipoUsuario.value === 'ADMIN' && idProf !== meuIdProfissional.value) {
+    if (['ADMIN', 'SUPERADMIN'].includes(tipoUsuario.value) && idProf !== meuIdProfissional.value) {
       portfolio.value = await apiFetch(`/profissional-subservicos/${idProf}`)
     } else {
       portfolio.value = await apiFetch('/profissional-subservicos')
@@ -121,24 +144,34 @@ async function carregarPortfolio(idProf) {
 async function carregarDados() {
   carregando.value = true
   try {
-    const [pacsRes, catsRes] = await Promise.allSettled([
-      apiFetch('/pacotes'),
-      apiFetch('/categorias'),
-    ])
-
-    if (pacsRes.status === 'fulfilled') pacotes.value = pacsRes.value
-    else {
-      console.error('Erro /pacotes:', pacsRes.reason)
-      pacotes.value = []
-    }
-
-    if (catsRes.status === 'fulfilled') categorias.value = catsRes.value
-    else {
-      console.error('Erro /categorias:', catsRes.reason)
+    try {
+      categorias.value = await apiFetch('/categorias')
+    } catch (e) {
+      console.error('Erro /categorias:', e)
       categorias.value = []
     }
+
+    if (ehAdmin.value) await carregarStaff()
+    else idProfSelecionado.value = meuIdProfissional.value
+
+    await carregarPacotesSelecionados()
   } finally {
     carregando.value = false
+  }
+}
+
+async function carregarPacotesSelecionados() {
+  if (!idProfSelecionado.value) {
+    pacotes.value = []
+    return
+  }
+
+  try {
+    const endpoint = ehAdmin.value ? `/pacotes/profissional/${idProfSelecionado.value}` : '/pacotes'
+    pacotes.value = await apiFetch(endpoint)
+  } catch (e) {
+    console.error('Erro ao carregar pacotes da profissional:', e)
+    pacotes.value = []
   }
 }
 
@@ -162,23 +195,25 @@ watch(
       resetar()
       inicializar()
     }
-  }
+  },
 )
+
+watch(idProfSelecionado, async (novo, antigo) => {
+  if (novo && novo !== antigo && props.abrirPacotes && ehAdmin.value) {
+    fecharEdicao()
+    await carregarPacotesSelecionados()
+  }
+})
 
 // ===== Abrir form =====
 async function abrirNovo() {
   if (!meuIdProfissional.value) {
-    alert(
-      'Você ainda não tem perfil profissional cadastrado.\n\n' +
-      'Vá em "Meu Perfil" e crie seu perfil antes de cadastrar pacotes.'
-    )
+    alert('Você ainda não tem perfil profissional cadastrado.\n\n' + 'Vá em "Meu Perfil" e crie seu perfil antes de cadastrar pacotes.')
     return
   }
   await carregarPortfolio(meuIdProfissional.value)
 
-  const pacotesCat = categorias.value.find(
-    (c) => c.nome.toLowerCase() === 'pacotes'
-  )
+  const pacotesCat = categorias.value.find((c) => c.nome.toLowerCase() === 'pacotes')
   pacoteEditando.value = {
     id: null,
     id_profissional_dono: meuIdProfissional.value,
@@ -316,10 +351,7 @@ async function salvar() {
       imagem_url = res.imagem_url
     }
 
-    const idCat =
-      e.id_categoria === null || e.id_categoria === ''
-        ? null
-        : Number(e.id_categoria)
+    const idCat = e.id_categoria === null || e.id_categoria === '' ? null : Number(e.id_categoria)
 
     const body = {
       id_categoria: idCat,
@@ -355,16 +387,10 @@ async function deletarPacote(pacote) {
     if (impacto.pode_deletar) {
       ok = confirm(`Deletar "${pacote.nome}"?`)
     } else {
-      ok = confirm(
-        `⚠️ "${pacote.nome}" tem ${impacto.agendamentos_afetados} agendamento(s) vinculado(s).\n\n` +
-        `Os agendamentos continuarão existindo, mas sem referência ao pacote.\n\n` +
-        `Recomendado: DESATIVE em vez de apagar.\n\nContinuar?`
-      )
+      ok = confirm(`⚠️ "${pacote.nome}" tem ${impacto.agendamentos_afetados} agendamento(s) vinculado(s).\n\n` + `Os agendamentos continuarão existindo, mas sem referência ao pacote.\n\n` + `Recomendado: DESATIVE em vez de apagar.\n\nContinuar?`)
     }
     if (!ok) return
-    const url = impacto.pode_deletar
-      ? `/pacotes/${pacote.id}`
-      : `/pacotes/${pacote.id}?force=true`
+    const url = impacto.pode_deletar ? `/pacotes/${pacote.id}` : `/pacotes/${pacote.id}?force=true`
     await apiFetch(url, { method: 'DELETE' })
     await carregarDados()
   } catch (e) {
@@ -377,6 +403,8 @@ function resetar() {
   fecharEdicao()
   pacotes.value = []
   categorias.value = []
+  profissionais.value = []
+  idProfSelecionado.value = null
   portfolio.value = []
   meuIdProfissional.value = null
   buscaSub.value = ''
@@ -391,22 +419,18 @@ function fechar() {
 
 <template>
   <!-- ================= MODAL PRINCIPAL ================= -->
-  <div v-if="abrirPacotes" class="modal-overlay">
+  <div v-if="abrirPacotes" class="modal-overlay" @click.self="fechar">
     <div class="modal-conteudo">
       <header class="modal-header">
         <div>
           <h2 class="modal-titulo">Pacotes</h2>
           <p class="modal-subtitulo">
-            <template v-if="tipoUsuario === 'ADMIN'">
-              Todos os pacotes das profissionais.
-            </template>
+            <template v-if="ehAdmin"> Gerencie os pacotes de uma profissional por vez. </template>
             <template v-else>Gerencie seus pacotes de subserviços.</template>
           </p>
         </div>
         <div class="header-actions">
-          <button class="btn-adicionar" @click="abrirNovo">
-            <i class="fa-solid fa-plus"></i> Cadastrar Pacote
-          </button>
+          <button class="btn-adicionar" @click="abrirNovo"><i class="fa-solid fa-plus"></i> Cadastrar Pacote</button>
           <button class="btn-fechar" @click="fechar">
             <i class="fa-solid fa-xmark"></i>
           </button>
@@ -414,25 +438,24 @@ function fechar() {
       </header>
 
       <div class="modal-body">
+        <section v-if="ehAdmin" class="seletor-profissional">
+          <label for="pacote-profissional">Profissional</label>
+          <select id="pacote-profissional" v-model.number="idProfSelecionado">
+            <option :value="null">Selecione uma profissional</option>
+            <option v-for="profissional in profissionais" :key="profissional.id_profissional" :value="profissional.id_profissional">{{ profissional.nome }} — {{ profissional.email }}</option>
+          </select>
+          <p v-if="profissionais.length === 0" class="empty-text">Nenhuma profissional encontrada.</p>
+          <p v-else-if="nomeProfSelecionada" class="profissional-selecionada">Visualizando: {{ nomeProfSelecionada }}</p>
+        </section>
+
         <p v-if="carregando" class="empty-text">Carregando...</p>
-        <p v-else-if="pacotes.length === 0" class="empty-text">
-          Nenhum pacote cadastrado ainda.
-        </p>
+        <p v-else-if="ehAdmin && !idProfSelecionado" class="empty-text">Selecione uma profissional para visualizar os pacotes.</p>
+        <p v-else-if="pacotesVisiveis.length === 0" class="empty-text">Nenhum pacote cadastrado para esta profissional.</p>
 
         <div v-else class="pacotes-grid">
-          <div
-            v-for="p in pacotes"
-            :key="p.id"
-            class="pacote-card"
-            :class="{ inativo: !p.ativo }"
-          >
+          <div v-for="p in pacotesVisiveis" :key="p.id" class="pacote-card" :class="{ inativo: !p.ativo }">
             <div class="card-foto">
-              <img
-                v-if="p.imagem_url"
-                :src="urlImagem(p.imagem_url)"
-                alt=""
-                @error="onImgError"
-              />
+              <img v-if="p.imagem_url" :src="urlImagem(p.imagem_url)" alt="" @error="onImgError" />
               <div v-else class="foto-vazia">
                 <i class="fa-solid fa-box-open"></i>
               </div>
@@ -443,14 +466,10 @@ function fechar() {
                 {{ p.nome }}
                 <span v-if="!p.ativo" class="badge-inativo">Desativado</span>
               </h3>
-              <p class="card-cat">
-                <i class="fa-solid fa-tag"></i> {{ p.nome_categoria }}
-              </p>
+              <p class="card-cat"><i class="fa-solid fa-tag"></i> {{ p.nome_categoria }}</p>
               <p class="card-preco">R$ {{ formatarPreco(p.preco) }}</p>
               <p class="card-itens">{{ p.itens.length }} subserviço(s)</p>
-              <p v-if="tipoUsuario === 'ADMIN' && p.nome_profissional" class="card-prof">
-                <i class="fa-solid fa-user"></i> {{ p.nome_profissional }}
-              </p>
+              <p v-if="['ADMIN', 'SUPERADMIN'].includes(tipoUsuario) && p.nome_profissional" class="card-prof"><i class="fa-solid fa-user"></i> {{ p.nome_profissional }}</p>
             </div>
 
             <div class="card-acoes">
@@ -489,26 +508,13 @@ function fechar() {
 
           <div class="form-split">
             <div class="form-col-foto">
-              <input
-                ref="inputFotoRef"
-                type="file"
-                accept="image/*"
-                class="input-escondido"
-                @change="selecionarFoto"
-              />
+              <input ref="inputFotoRef" type="file" accept="image/*" class="input-escondido" @change="selecionarFoto" />
               <button type="button" class="btn-escolher-foto" @click="inputFotoRef.click()">
                 <i class="fa-solid fa-camera"></i>
                 {{ pacoteEditando.preview ? 'Trocar foto' : 'Escolher foto' }}
               </button>
-              <div v-if="!pacoteEditando.preview" class="preview-foto preview-vazio">
-                Sem foto
-              </div>
-              <img
-                v-else
-                :src="pacoteEditando.preview"
-                class="preview-foto"
-                @error="onImgError"
-              />
+              <div v-if="!pacoteEditando.preview" class="preview-foto preview-vazio">Sem foto</div>
+              <img v-else :src="pacoteEditando.preview" class="preview-foto" @error="onImgError" />
             </div>
 
             <div class="form-col-campos">
@@ -520,34 +526,18 @@ function fechar() {
               <label class="campo">
                 <span>Categoria</span>
                 <select v-model="pacoteEditando.id_categoria">
-                  <option
-                    v-for="c in categoriaOptions"
-                    :key="c.id ?? 'default'"
-                    :value="c.id"
-                  >
-                    {{ c.nome }}{{ c.id === null ? ' (criar automaticamente)' : '' }}
-                  </option>
+                  <option v-for="c in categoriaOptions" :key="c.id ?? 'default'" :value="c.id">{{ c.nome }}{{ c.id === null ? ' (criar automaticamente)' : '' }}</option>
                 </select>
               </label>
 
               <label class="campo">
                 <span>Preço Total (R$)</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  v-model="pacoteEditando.preco"
-                  placeholder="0,00"
-                />
+                <input type="number" step="0.01" min="0.01" v-model="pacoteEditando.preco" placeholder="0,00" />
               </label>
 
               <label class="campo">
                 <span>Descrição (opcional)</span>
-                <textarea
-                  v-model="pacoteEditando.descricao"
-                  rows="2"
-                  placeholder="Detalhes do pacote..."
-                ></textarea>
+                <textarea v-model="pacoteEditando.descricao" rows="2" placeholder="Detalhes do pacote..."></textarea>
               </label>
 
               <label class="checkbox-campo">
@@ -565,14 +555,7 @@ function fechar() {
           <label class="campo">
             <span>Adicionar subserviço</span>
             <div class="relative-container">
-              <input
-                type="text"
-                v-model="buscaSub"
-                placeholder="Buscar no seu portfólio ou digitar novo..."
-                @focus="listaAberta = true"
-                @click="listaAberta = true"
-                @blur="listaAberta = false"
-              />
+              <input type="text" v-model="buscaSub" placeholder="Buscar no seu portfólio ou digitar novo..." @focus="listaAberta = true" @click="listaAberta = true" @blur="listaAberta = false" />
               <ul v-if="listaAberta" class="dropdown-lista">
                 <li
                   class="dropdown-criar"
@@ -586,9 +569,7 @@ function fechar() {
                     <i class="fa-solid fa-plus"></i>
                     Digite acima para criar um novo subserviço
                   </template>
-                  <template v-else-if="criandoSub">
-                    <i class="fa-solid fa-spinner fa-spin"></i> Criando...
-                  </template>
+                  <template v-else-if="criandoSub"> <i class="fa-solid fa-spinner fa-spin"></i> Criando... </template>
                   <template v-else-if="!podeCriarNovo">
                     <i class="fa-solid fa-check"></i>
                     "{{ buscaSub.trim() }}" já existe — escolha abaixo
@@ -599,37 +580,19 @@ function fechar() {
                   </template>
                 </li>
 
-                <li
-                  v-for="sub in subservicosDisponiveis"
-                  :key="sub.id_subservico"
-                  @mousedown.prevent="adicionarExistente(sub)"
-                >
+                <li v-for="sub in subservicosDisponiveis" :key="sub.id_subservico" @mousedown.prevent="adicionarExistente(sub)">
                   <span class="drop-nome">{{ sub.nome_subservico }}</span>
                   <span class="drop-serv">- {{ sub.nome_servico }}</span>
                 </li>
 
-                <li
-                  v-if="buscaSub.trim() && subservicosDisponiveis.length === 0 && !podeCriarNovo"
-                  class="dropdown-vazio"
-                >
-                  Nenhum subserviço encontrado.
-                </li>
-                <li
-                  v-if="!buscaSub.trim() && subservicosDisponiveis.length === 0"
-                  class="dropdown-vazio"
-                >
-                  Nenhum subserviço no seu portfólio ainda.
-                </li>
+                <li v-if="buscaSub.trim() && subservicosDisponiveis.length === 0 && !podeCriarNovo" class="dropdown-vazio">Nenhum subserviço encontrado.</li>
+                <li v-if="!buscaSub.trim() && subservicosDisponiveis.length === 0" class="dropdown-vazio">Nenhum subserviço no seu portfólio ainda.</li>
               </ul>
             </div>
           </label>
 
           <div v-if="pacoteEditando.itens.length > 0" class="itens-lista">
-            <div
-              v-for="(item, i) in pacoteEditando.itens"
-              :key="item.id_subservico"
-              class="item-row"
-            >
+            <div v-for="(item, i) in pacoteEditando.itens" :key="item.id_subservico" class="item-row">
               <div class="item-info">
                 <span class="item-nome">{{ item.nome_subservico }}</span>
                 <span class="item-meta">{{ item.nome_servico }}</span>
@@ -638,12 +601,7 @@ function fechar() {
                 <span>Qtd</span>
                 <input type="number" min="1" v-model.number="item.quantidade" />
               </label>
-              <button
-                type="button"
-                class="btn-remover-item"
-                title="Remover"
-                @click="removerItem(i)"
-              >
+              <button type="button" class="btn-remover-item" title="Remover" @click="removerItem(i)">
                 <i class="fa-solid fa-xmark"></i>
               </button>
             </div>
@@ -756,6 +714,40 @@ function fechar() {
   display: flex;
   flex-direction: column;
   gap: 2rem;
+}
+
+.seletor-profissional {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1.4rem 1.6rem;
+  border: 1px solid var(--kp-gold-border);
+  border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.seletor-profissional label {
+  color: var(--kp-creme);
+  font-family: var(--font-body);
+  font-size: 1.2rem;
+}
+
+.seletor-profissional select {
+  width: 100%;
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--kp-gold-border);
+  border-radius: 0.8rem;
+  background: var(--kp-creme);
+  color: var(--kp-text);
+  font-family: var(--font-body);
+  font-size: 1.3rem;
+  outline: none;
+}
+
+.profissional-selecionada {
+  color: var(--kp-gold);
+  font-family: var(--font-body);
+  font-size: 1.2rem;
 }
 
 /* ================= LISTA DE PACOTES ================= */

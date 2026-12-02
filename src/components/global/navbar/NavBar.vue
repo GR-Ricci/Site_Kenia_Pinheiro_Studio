@@ -1,10 +1,34 @@
 <script setup>
 //função vue url
 import { useRouter } from 'vue-router'
+import { ref, watch, onMounted } from 'vue'
 const router = useRouter()
 
 import { useJwtStore } from '@/stores/jwt'
+import { apiFetch } from '@/client.js'
 const JwtStore = useJwtStore()
+const ehSuperAdmin = ref(false)
+
+async function verificarSuperAdmin() {
+  if (!JwtStore.token) {
+    ehSuperAdmin.value = false
+    return
+  }
+
+  try {
+    const me = await apiFetch('/staff/me')
+    const tipo = String(me.tipo || '')
+      .trim()
+      .toUpperCase()
+    ehSuperAdmin.value = tipo === 'SUPERADMIN'
+  } catch (erro) {
+    console.error('Erro ao verificar tipo da navbar:', erro)
+    ehSuperAdmin.value = false
+  }
+}
+
+onMounted(verificarSuperAdmin)
+watch(() => JwtStore.token, verificarSuperAdmin)
 
 function sair() {
   JwtStore.logout()
@@ -20,10 +44,8 @@ function sair() {
       </RouterLink>
       <div class="navbar__buttons">
         <RouterLink v-if="JwtStore.token" to="/profile" class="card card--profile" active-class="card--active">Perfil</RouterLink>
-        <RouterLink v-if="JwtStore.token" to="/invite" class="card card--invite" active-class="card--active">Cadastrar usuario</RouterLink>
         <button v-if="JwtStore.token" @click="sair" class="card card--logout">Sair</button>
-        <RouterLink to="/login" class="card card--profile" active-class="card--active">[Login - Temporario]</RouterLink>
-        <RouterLink v-if="JwtStore.token" to="/register" class="card card--profile" active-class="card--active">[Cadastro - Temporario]</RouterLink>
+        <RouterLink v-if="ehSuperAdmin" to="/invite" class="card card--invite" active-class="card--active">Gerar Convite</RouterLink>
       </div>
     </div>
 

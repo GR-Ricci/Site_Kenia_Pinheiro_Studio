@@ -173,7 +173,7 @@ async function salvar() {
 </script>
 
 <template>
-  <div v-if="abrirSubservico" class="modal-overlay">
+  <div v-if="abrirSubservico" class="modal-overlay" @click.self="cancelar">
     <div class="modal-conteudo">
       <h2 class="modal-titulo">Adicionar Subserviço</h2>
       <p class="modal-subtitulo">Escolha um existente ou crie um novo.</p>

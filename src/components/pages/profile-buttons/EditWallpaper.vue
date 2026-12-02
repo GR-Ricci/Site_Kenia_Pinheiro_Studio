@@ -103,7 +103,7 @@ function fechar() {
 </script>
 
 <template>
-  <div v-if="abrirEditorWallpaper" class="modal-overlay">
+  <div v-if="abrirEditorWallpaper" class="modal-overlay" @click.self="fechar">
     <div class="modal-conteudo">
       <h2 class="modal-titulo">Imagem Principal do Site</h2>
       <p class="modal-subtitulo">Essa imagem aparece no topo da página inicial.</p>

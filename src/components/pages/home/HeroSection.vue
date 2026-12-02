@@ -65,7 +65,7 @@ onMounted(() => {
 <style scoped>
 .-section-hero {
   position: relative;
-  min-height: 88vh;
+  min-height: calc(88vh - 1rem);
   display: flex;
   align-items: center;
   overflow: hidden;
@@ -175,7 +175,7 @@ onMounted(() => {
   justify-content: center;
   padding: 1.4rem 3rem;
   font-family: var(--font-body);
-  font-size: 1.3rem;
+  font-size: 1.5rem;
   letter-spacing: 0.08em;
   text-decoration: none;
   border-radius: 2px;

@@ -143,7 +143,7 @@ function fechar() {
 </script>
 
 <template>
-  <div v-if="editarCarrossel" class="modal-overlay">
+  <div v-if="editarCarrossel" class="modal-overlay" @click.self="fechar">
     <div class="modal-conteudo">
       <header class="modal-header">
         <div>

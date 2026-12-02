@@ -36,7 +36,7 @@ export async function apiFetch(endpoint, options = {}) {
       error.message = data.detail
     }
 
-    if (response.status === 401) {
+    if (response.status === 401 && mytoken) {
       useJwtStore().logout()
       window.location.href = '/login'
     }

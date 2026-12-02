@@ -59,7 +59,7 @@ function cancelar() {
 </script>
 
 <template>
-  <div v-if="abrirFuncionarios" class="modal-overlay">
+  <div v-if="abrirFuncionarios" class="modal-overlay" @click.self="cancelar">
     <div class="modal-conteudo modal-largo">
       <header class="modal-header">
         <div>

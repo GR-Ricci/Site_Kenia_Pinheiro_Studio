@@ -44,6 +44,8 @@ const descricaoRascunho = ref('')
 const contextoDescricao = ref(null)
 const limiteDescricao = 300
 
+const ehAdmin = computed(() => ['ADMIN', 'SUPERADMIN'].includes(tipoUsuario.value))
+
 const trocaSubservicosFiltrados = computed(() => {
   const termo = trocaTermoBusca.value.trim().toLowerCase()
   if (!termo) return todosSubservicos.value
@@ -113,15 +115,17 @@ async function inicializar() {
     emit('fechar')
     return
   }
-  if (tipoUsuario.value === 'ADMIN') {
+  const meuId = await carregarMe()
+  if (ehAdmin.value) {
     await carregarStaff()
     if (profissionais.value.length > 0) {
-      idProfSelecionado.value = profissionais.value[0].id_profissional
-      nomeProfSelecionada.value = profissionais.value[0].nome
+      const minhaProfissional = profissionais.value.find((p) => p.id_profissional === meuId)
+      const selecionada = minhaProfissional || profissionais.value[0]
+      idProfSelecionado.value = selecionada.id_profissional
+      nomeProfSelecionada.value = selecionada.nome
     }
-  } else {
-    const id = await carregarMe()
-    if (id) idProfSelecionado.value = id
+  } else if (meuId) {
+    idProfSelecionado.value = meuId
   }
   await carregarVinculos()
 }
@@ -371,13 +375,13 @@ function fechar() {
 </script>
 
 <template>
-  <div v-if="editarSubservico" class="modal-overlay">
+  <div v-if="editarSubservico" class="modal-overlay" @click.self="fechar">
     <div class="modal-conteudo">
       <header class="modal-header">
         <div>
           <h2 class="modal-titulo">Editar Subserviços</h2>
           <p class="modal-subtitulo">
-            <template v-if="tipoUsuario === 'ADMIN'"
+            <template v-if="ehAdmin"
               >Visualizando: <strong>{{ nomeProfSelecionada || '—' }}</strong></template
             >
             <template v-else>Seus subserviços vinculados</template>
@@ -387,7 +391,7 @@ function fechar() {
       </header>
 
       <div class="modal-body">
-        <div v-if="tipoUsuario === 'ADMIN'" class="seletor-prof">
+        <div v-if="ehAdmin" class="seletor-prof">
           <label class="campo">
             <span>Profissional</span>
             <select v-model.number="idProfSelecionado">

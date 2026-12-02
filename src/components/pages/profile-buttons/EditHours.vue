@@ -77,7 +77,7 @@ function fechar() {
 </script>
 
 <template>
-  <div v-if="editarHorario" class="modal-overlay">
+  <div v-if="editarHorario" class="modal-overlay" @click.self="fechar">
     <div class="modal-conteudo">
       <header class="modal-header">
         <div>

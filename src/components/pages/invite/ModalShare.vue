@@ -30,7 +30,7 @@ async function copiarLink() {
 </script>
 
 <template>
-  <div v-if="modalAberto" class="invite__modal-overlay">
+  <div v-if="modalAberto" class="invite__modal-overlay" @click.self="emit('close')">
     <div class="invite__modal">
       <h2>Convite Gerado!</h2>
       <p>Envie o Link pelo:</p>

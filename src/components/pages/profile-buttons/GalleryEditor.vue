@@ -315,7 +315,7 @@ function fecharModal() {
 
 <template>
   <!-- Modal principal -->
-  <div v-if="abrirGaleria" class="modal-overlay">
+  <div v-if="abrirGaleria" class="modal-overlay" @click.self="fecharModal">
     <div class="modal-conteudo modal-largo">
       <header class="modal-header">
         <h2 class="modal-titulo">Gerenciar Galeria</h2>

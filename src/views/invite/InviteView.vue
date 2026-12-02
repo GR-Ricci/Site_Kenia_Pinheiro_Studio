@@ -25,8 +25,11 @@ async function verificarAcesso() {
     // Puxa os dados reais de quem está logado no banco
     const me = await apiFetch('/staff/me')
 
-    // Se for ADMIN e o banco disser que é superadmin, libera
-    if (me.tipo === 'ADMIN' && me.superadmin) {
+    // O tipo SUPERADMIN agora existe diretamente na tabela de usuários.
+    const tipo = String(me.tipo || '')
+      .trim()
+      .toUpperCase()
+    if (tipo === 'SUPERADMIN' || (tipo === 'ADMIN' && me.superadmin === true)) {
       isSuperAdmin.value = true
     } else {
       acessoNegado.value = true
@@ -70,7 +73,7 @@ async function gerarConvite(tipo) {
     <section v-else-if="acessoNegado" class="invite__card" style="text-align: center">
       <i class="fa-solid fa-lock" style="font-size: 4rem; color: var(--kp-gold); margin-bottom: 2rem"></i>
       <h1 class="invite__title">Acesso Restrito</h1>
-      <p class="invite__description">Apenas administradores com nível Super Admin podem gerar convites.</p>
+      <p class="invite__description">Esta é uma área restrita da gerência.</p>
       <button @click="$router.push('/')" class="invite__option" style="margin-top: 2rem; text-align: center; justify-content: center">Voltar para a Home</button>
     </section>
 

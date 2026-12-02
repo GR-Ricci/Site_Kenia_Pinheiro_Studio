@@ -113,7 +113,7 @@ async function cancelarEdicao() {
 </script>
 
 <template>
-  <div v-if="modalEdicao" class="modal-overlay">
+  <div v-if="modalEdicao" class="modal-overlay" @click.self="cancelarEdicao">
     <div class="modal-conteudo">
       <h2 class="modal-titulo">Editar Perfil</h2>
 
